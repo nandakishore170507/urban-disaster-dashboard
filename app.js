@@ -17,6 +17,7 @@ const translations = {
   ml: { report: "+ സംഭവം റിപ്പോർട്ട്", guide: "Aegis എങ്ങനെ പ്രവർത്തിക്കുന്നു", incidents: "പ്രധാന സംഭവങ്ങൾ", analytics: "വിശകലനം കാണുക ↗" },
   hi: { report: "+ घटना रिपोर्ट", guide: "Aegis कैसे काम करता है", incidents: "प्राथमिक घटनाएँ", analytics: "विश्लेषण देखें ↗" }
 };
+document.body.classList.add("dashboard-loading");
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 }[character]));
@@ -115,6 +116,7 @@ const renderIncidentList = () => {
 const renderDashboard = (data) => {
   dashboardData = data;
   allIncidents = data.incidents || [];
+  document.body.classList.remove("dashboard-loading");
   markUpdated();
   const metricValues = document.querySelectorAll(".stat-card > strong");
   if (metricValues[0]) metricValues[0].textContent = data.metrics.activeIncidents;
@@ -651,6 +653,10 @@ document.querySelectorAll(".map-pin").forEach((pin) => {
   });
 });
 
-api("/dashboard").then(renderDashboard).catch((error) => showToast(error.message));
+api("/dashboard").then(renderDashboard).catch((error) => {
+  document.body.classList.remove("dashboard-loading");
+  document.querySelector(".incident-list").innerHTML = `<p class="empty-state">Dashboard data could not be loaded. Refresh to try again.</p>`;
+  showToast(error.message);
+});
 updateClock();
 window.setInterval(updateClock, 60 * 1000);
