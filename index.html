@@ -123,6 +123,22 @@
           <article class="panel table-panel"><div class="panel-header"><div><h2>Field response teams</h2><p>Live deployment status</p></div><button class="more">Manage teams ↗</button></div><table><thead><tr><th>TEAM</th><th>ASSIGNMENT</th><th>STATUS</th><th>ETA</th></tr></thead><tbody><tr><td><span class="team-icon">↟</span> Alpha 01</td><td>Palarivattom overflow</td><td><span class="status active-status">● En route</span></td><td>06 min</td></tr><tr><td><span class="team-icon teal">◆</span> Medical 03</td><td>Edappally evacuation</td><td><span class="status active-status">● On site</span></td><td>—</td></tr><tr><td><span class="team-icon purple">✚</span> Utility 02</td><td>Vyttila power outage</td><td><span class="status waiting-status">● Standby</span></td><td>18 min</td></tr></tbody></table></article>
           <article class="panel alert-panel" id="shelterPanel"><div class="panel-header"><div><h2>Public alert reach</h2><p>Last 24 hours</p></div><span class="reach-total">84.2K <small>people</small></span></div><div class="reach-chart"><div class="chart-y"><span>40k</span><span>20k</span><span>0</span></div><div class="bars"><i style="height:42%"></i><i style="height:58%"></i><i style="height:38%"></i><i style="height:70%"></i><i style="height:52%"></i><i style="height:88%"></i><i style="height:64%"></i><i style="height:94%"></i><i style="height:76%"></i><i style="height:100%"></i><i style="height:84%"></i><i style="height:92%"></i></div></div><div class="chart-labels"><span>00</span><span>04</span><span>08</span><span>12</span><span>16</span><span>20</span></div><button class="more" id="analyticsButton">View incident analytics ↗</button></article>
         </section>
+        <section class="workspace-panel" id="incidentsWorkspace" data-workspace-view="Live incidents" hidden>
+          <div class="workspace-heading"><div><span class="eyebrow">COMMAND CENTER / INCIDENTS</span><h2>Live incident queue</h2><p>Prioritize, inspect, and resolve field reports from one operational view.</p></div><button class="report-button" id="workspaceReportButton">+ Report incident</button></div>
+          <div class="workspace-grid" id="workspaceIncidentList"></div>
+        </section>
+        <section class="workspace-panel" id="sheltersWorkspace" data-workspace-view="Shelters & capacity" hidden>
+          <div class="workspace-heading"><div><span class="eyebrow">COMMAND CENTER / SHELTERS</span><h2>Evacuation capacity</h2><p>Find available beds and open directions for residents.</p></div></div>
+          <div class="workspace-grid" id="workspaceShelterList"></div>
+        </section>
+        <section class="workspace-panel" id="resourcesWorkspace" data-workspace-view="Resources" hidden>
+          <div class="workspace-heading"><div><span class="eyebrow">COMMAND CENTER / RESOURCES</span><h2>Response network</h2><p>Track field teams, assignments, and recent operational actions.</p></div></div>
+          <div class="workspace-grid" id="workspaceResourceList"></div>
+        </section>
+        <section class="workspace-panel" id="alertsWorkspace" data-workspace-view="Public alerts" hidden>
+          <div class="workspace-heading"><div><span class="eyebrow">COMMAND CENTER / PUBLIC ALERTS</span><h2>Resident communications</h2><p>Review active advisories and recommended public actions.</p></div></div>
+          <div class="workspace-grid" id="workspaceAlertList"></div>
+        </section>
       </main>
     </div>
     <nav class="mobile-nav" aria-label="Mobile command navigation">

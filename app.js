@@ -129,6 +129,7 @@ const renderDashboard = (data) => {
   if (incidentBadge) incidentBadge.textContent = data.metrics.activeIncidents;
   data.incidents.forEach((incident) => { if (incident.photoUrl) incidentPhotoUrls.set(incident.id, incident.photoUrl); });
   renderIncidentList();
+  renderWorkspaceViews();
   renderWorldMap(data.incidents);
   const teamRows = document.querySelector(".table-panel tbody");
   if (teamRows) {
@@ -368,6 +369,7 @@ const openReportForm = () => {
 };
 
 document.getElementById("reportButton").addEventListener("click", openReportForm);
+document.getElementById("workspaceReportButton")?.addEventListener("click", openReportForm);
 const flushOfflineReports = async () => {
   const queuedReports = JSON.parse(localStorage.getItem("aegis-offline-reports") || "[]");
   if (!queuedReports.length || !navigator.onLine) return;
@@ -459,77 +461,27 @@ document.querySelectorAll(".nav-item").forEach((item) => {
   }, 30000);
 });
 
+const renderWorkspaceViews = () => {
+  const data = dashboardData || { incidents: [], shelters: [], teams: [], alert: null };
+  const incidentList = document.getElementById("workspaceIncidentList");
+  const shelterList = document.getElementById("workspaceShelterList");
+  const resourceList = document.getElementById("workspaceResourceList");
+  const alertList = document.getElementById("workspaceAlertList");
+  if (incidentList) incidentList.innerHTML = (data.incidents || []).map((incident) => `<button class="workspace-card" data-workspace-incident="${escapeHtml(incident.id)}"><span class="workspace-card-icon ${incident.severity.toLowerCase()}">!</span><span><strong>${escapeHtml(incident.title)}</strong><small>${escapeHtml(incident.location)} · ${escapeHtml(incident.status)}</small></span><b>${escapeHtml(incident.severity)}</b></button>`).join("") || `<p class="empty-state">No incidents are available.</p>`;
+  if (shelterList) shelterList.innerHTML = (data.shelters || []).map((shelter) => `<article class="workspace-card"><span class="workspace-card-icon shelter">⌂</span><span><strong>${escapeHtml(shelter.name)}</strong><small>${escapeHtml(shelter.location)} · ${shelter.available}/${shelter.capacity} beds</small></span><b>${escapeHtml(shelter.status)}</b><a href="https://www.google.com/maps/dir/?api=1&destination=${shelter.latitude},${shelter.longitude}" target="_blank" rel="noopener">Directions ↗</a></article>`).join("") || `<p class="empty-state">Shelter data is unavailable.</p>`;
+  if (resourceList) resourceList.innerHTML = (data.teams || []).map((team) => `<article class="workspace-card"><span class="workspace-card-icon team">✚</span><span><strong>${escapeHtml(team.name)}</strong><small>${escapeHtml(team.assignment || "Available")} · ${escapeHtml(team.eta)}</small></span><b>${escapeHtml(team.status)}</b></article>`).join("") || `<p class="empty-state">No response teams are available.</p>`;
+  if (alertList) alertList.innerHTML = data.alert ? `<article class="workspace-card alert-workspace-card"><span class="workspace-card-icon alert">!</span><span><strong>${escapeHtml(data.alert.title)}</strong><small>${escapeHtml(data.alert.message)}</small></span><b>Active</b></article>` : `<p class="empty-state">No active public alerts.</p>`;
+  document.querySelectorAll("[data-workspace-incident]").forEach((button) => button.addEventListener("click", () => openIncidentDetails(button.dataset.workspaceIncident)));
+};
+
 const openNavigationView = (name) => {
-  const data = dashboardData;
-  if (name === "Situation room") {
-    closeModal();
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    showToast("Situation room selected");
-    return;
-  }
-  if (name === "Live incidents") {
-    const incidents = data?.incidents || [];
-    modalTitle.textContent = "Live incidents";
-    modalSubtitle.textContent = "Reports requiring attention, sorted by urgency";
-    modalBody.innerHTML = incidents.length
-      ? `<div class="section-list">${incidents.map((incident) => `<button class="section-list-item" data-section-incident="${escapeHtml(incident.id)}"><span><strong>${escapeHtml(incident.title)}</strong><small>${escapeHtml(incident.location)} · ${escapeHtml(incident.status)}</small></span><b>${escapeHtml(incident.severity)}</b></button>`).join("")}</div>`
-      : `<p class="empty-state">No active incidents are available.</p>`;
-    modalBackdrop.classList.add("open");
-    modalBody.querySelectorAll("[data-section-incident]").forEach((button) => button.addEventListener("click", () => {
-      const incident = incidents.find((item) => item.id === button.dataset.sectionIncident);
-      if (incident) {
-        focusIncidentOnMap(incident);
-        openIncidentDetails(incident.id);
-      }
-    }));
-    document.getElementById("modalClose").focus();
-    return;
-  }
-  const views = {
-    "Shelters & capacity": {
-      subtitle: "Current evacuation support information",
-      rows: (data?.shelters || []).map((shelter) => [`${shelter.name} · ${shelter.status}`, `${shelter.available}/${shelter.capacity} beds · ${shelter.location}`])
-    },
-    Resources: {
-      subtitle: "Rescue, medical, and utility deployment",
-      rows: (data?.teams || []).map((team) => [team.name, `${team.status} · ${team.eta} · ${team.assignment || "Available"}`])
-    },
-    "Public alerts": {
-      subtitle: "Emergency communications for residents",
-      rows: data?.alert ? [["Active advisory", data.alert.title], ["Message", data.alert.message], ["Action", "Follow local authority instructions and avoid flooded roads"]] : [["Active advisories", "No active advisories"], ["Status", "Monitoring conditions"]]
-    }
-  };
-  if (name === "Shelters & capacity") {
-    openModal(name, views[name].subtitle, views[name].rows, "");
-    const directions = document.createElement("div");
-    directions.className = "shelter-links";
-    (data?.shelters || []).forEach((shelter) => {
-      const link = document.createElement("a");
-      link.href = `https://www.google.com/maps/dir/?api=1&destination=${shelter.latitude},${shelter.longitude}`;
-      link.target = "_blank";
-      link.rel = "noopener";
-      link.textContent = `Directions to ${shelter.name} →`;
-      directions.append(link);
-    });
-    modalBody.append(directions);
-    return;
-  }
-  if (name === "Resources") {
-    openModal(name, views[name].subtitle, views[name].rows, "");
-    const auditButton = document.createElement("button");
-    auditButton.className = "modal-action";
-    auditButton.textContent = "View audit log →";
-    auditButton.addEventListener("click", async () => {
-      const result = await api("/audit");
-      modalTitle.textContent = "Admin audit log";
-      modalSubtitle.textContent = "Recent response actions";
-      modalBody.innerHTML = `<div class="timeline">${(result.logs || []).map((log) => `<div class="timeline-item"><b>${escapeHtml(log.action)}</b><span>${escapeHtml(log.details)}</span><small>${escapeHtml(log.created_at || log.createdAt || "")}</small></div>`).join("") || "<p class='empty-state'>No audit events yet.</p>"}</div>`;
-    });
-    modalBody.append(auditButton);
-    return;
-  }
-  const view = views[name];
-  if (view) openModal(name, view.subtitle, view.rows, "");
+  document.querySelectorAll("[data-workspace-view]").forEach((panel) => { panel.hidden = panel.dataset.workspaceView !== name; });
+  const dashboardSections = document.querySelectorAll(".stats-grid,.main-grid,.bottom-grid");
+  dashboardSections.forEach((section) => { section.hidden = name !== "Situation room"; });
+  renderWorkspaceViews();
+  closeModal();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  showToast(`${name} selected`);
 };
 
 document.querySelectorAll(".map-controls button").forEach((control) => {
