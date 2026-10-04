@@ -8,10 +8,41 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="styles.css?v=dbf4896" />
   </head>
   <body>
+    <section class="aegis-landing" id="top" aria-labelledby="landingTitle">
+      <div class="landing-grain" aria-hidden="true"></div>
+      <header class="landing-header">
+        <a class="landing-logo" href="#top" aria-label="Aegis home">
+          <span class="landing-mark" aria-hidden="true">✦</span>
+          <span>AEGIS<span class="landing-logo-suffix">.ai</span></span>
+        </a>
+        <nav class="landing-nav" aria-label="Primary">
+          <a href="#mainContent">Command center</a>
+          <a href="#worldMap">Risk map</a>
+          <a href="#incidentPanel">Incidents</a>
+          <a href="#shelterPanel">Shelters</a>
+        </nav>
+        <a class="landing-cta landing-cta-solid" href="#mainContent">Open dashboard <span aria-hidden="true">↗</span></a>
+      </header>
+      <div class="landing-copy">
+        <div class="landing-badge"><span aria-hidden="true">✦</span> Urban resilience intelligence</div>
+        <h1 id="landingTitle">Coordinate <em>response teams</em><br>before every second matters.</h1>
+        <p>AEGIS turns live field reports, risk intelligence, and response capacity into one clear command view.</p>
+        <div class="landing-actions">
+          <a class="landing-cta landing-cta-solid" href="#mainContent">Enter command center <span aria-hidden="true">→</span></a>
+          <a class="landing-cta landing-cta-ghost" href="#mainContent">How Aegis works</a>
+        </div>
+      </div>
+      <div class="landing-stats" aria-label="Aegis capabilities">
+        <div><span class="landing-stat-icon" aria-hidden="true">◈</span><span>Live incidents mapped</span></div>
+        <div><span class="landing-stat-icon" aria-hidden="true">⌁</span><span>Global place intelligence</span></div>
+        <div><span class="landing-stat-icon" aria-hidden="true">✚</span><span>Response teams coordinated</span></div>
+      </div>
+    </section>
     <a class="skip-link" href="#mainContent">Skip to dashboard</a>
     <div class="shell">
       <aside class="sidebar">
@@ -75,7 +106,7 @@
             </div>
           </article>
 
-          <article class="panel incident-panel">
+          <article class="panel incident-panel" id="incidentPanel">
             <div class="panel-header"><div><h2>Priority incidents</h2><p>Sorted by response urgency</p></div><button class="more">View all ↗</button></div>
             <div class="incident-filters"><select id="severityFilter"><option value="">All severity</option><option>Critical</option><option>High</option><option>Medium</option><option>Low</option></select><select id="statusFilter"><option value="">All status</option><option>Reported</option><option>Assigned</option><option>Responding</option><option>Resolved</option></select><input id="locationFilter" placeholder="Filter location"><input id="dateFilter" type="date" aria-label="Filter by date"></div>
             <div class="incident-list">
@@ -90,7 +121,7 @@
 
         <section class="bottom-grid">
           <article class="panel table-panel"><div class="panel-header"><div><h2>Field response teams</h2><p>Live deployment status</p></div><button class="more">Manage teams ↗</button></div><table><thead><tr><th>TEAM</th><th>ASSIGNMENT</th><th>STATUS</th><th>ETA</th></tr></thead><tbody><tr><td><span class="team-icon">↟</span> Alpha 01</td><td>Palarivattom overflow</td><td><span class="status active-status">● En route</span></td><td>06 min</td></tr><tr><td><span class="team-icon teal">◆</span> Medical 03</td><td>Edappally evacuation</td><td><span class="status active-status">● On site</span></td><td>—</td></tr><tr><td><span class="team-icon purple">✚</span> Utility 02</td><td>Vyttila power outage</td><td><span class="status waiting-status">● Standby</span></td><td>18 min</td></tr></tbody></table></article>
-          <article class="panel alert-panel"><div class="panel-header"><div><h2>Public alert reach</h2><p>Last 24 hours</p></div><span class="reach-total">84.2K <small>people</small></span></div><div class="reach-chart"><div class="chart-y"><span>40k</span><span>20k</span><span>0</span></div><div class="bars"><i style="height:42%"></i><i style="height:58%"></i><i style="height:38%"></i><i style="height:70%"></i><i style="height:52%"></i><i style="height:88%"></i><i style="height:64%"></i><i style="height:94%"></i><i style="height:76%"></i><i style="height:100%"></i><i style="height:84%"></i><i style="height:92%"></i></div></div><div class="chart-labels"><span>00</span><span>04</span><span>08</span><span>12</span><span>16</span><span>20</span></div><button class="more" id="analyticsButton">View incident analytics ↗</button></article>
+          <article class="panel alert-panel" id="shelterPanel"><div class="panel-header"><div><h2>Public alert reach</h2><p>Last 24 hours</p></div><span class="reach-total">84.2K <small>people</small></span></div><div class="reach-chart"><div class="chart-y"><span>40k</span><span>20k</span><span>0</span></div><div class="bars"><i style="height:42%"></i><i style="height:58%"></i><i style="height:38%"></i><i style="height:70%"></i><i style="height:52%"></i><i style="height:88%"></i><i style="height:64%"></i><i style="height:94%"></i><i style="height:76%"></i><i style="height:100%"></i><i style="height:84%"></i><i style="height:92%"></i></div></div><div class="chart-labels"><span>00</span><span>04</span><span>08</span><span>12</span><span>16</span><span>20</span></div><button class="more" id="analyticsButton">View incident analytics ↗</button></article>
         </section>
       </main>
     </div>
