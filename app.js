@@ -482,6 +482,44 @@ const renderWorkspaceViews = () => {
   const shelterList = document.getElementById("workspaceShelterList");
   const resourceList = document.getElementById("workspaceResourceList");
   const alertList = document.getElementById("workspaceAlertList");
+  const workspaceSummaries = {
+    "Live incidents": {
+      label: "Priority response required",
+      title: `${data.incidents.filter((incident) => incident.status !== "Resolved").length} Kochi incidents need coordination`,
+      message: "Review the most urgent field reports below. Select an incident to open its location, timeline, assigned team, and resolution controls.",
+      tone: "critical"
+    },
+    "Shelters & capacity": {
+      label: "Evacuation capacity",
+      title: `${(data.shelters || []).filter((shelter) => shelter.status !== "Full").length} shelters accepting residents`,
+      message: "Open a shelter card for capacity details, or use Directions to navigate directly to the facility.",
+      tone: "info"
+    },
+    Resources: {
+      label: "Deployment status",
+      title: `${(data.teams || []).filter((team) => team.status !== "Standby").length} response teams currently deployed`,
+      message: "Select a response team to inspect its assignment, current status, and estimated arrival time.",
+      tone: "success"
+    },
+    "Public alerts": {
+      label: data.alert ? "Active public advisory" : "Public communications",
+      title: data.alert?.title || "No active public alert",
+      message: data.alert?.message || "There are no active advisories for the Kochi response grid.",
+      tone: data.alert ? "warning" : "info"
+    }
+  };
+  document.querySelectorAll("[data-workspace-view]").forEach((panel) => {
+    const summary = workspaceSummaries[panel.dataset.workspaceView];
+    if (!summary) return;
+    let alertBox = panel.querySelector(".workspace-detail-alert");
+    if (!alertBox) {
+      alertBox = document.createElement("div");
+      alertBox.className = "workspace-detail-alert";
+      panel.querySelector(".workspace-heading")?.after(alertBox);
+    }
+    alertBox.className = `workspace-detail-alert ${summary.tone}`;
+    alertBox.innerHTML = `<span class="workspace-detail-icon">!</span><div><strong>${escapeHtml(summary.label)}</strong><h3>${escapeHtml(summary.title)}</h3><p>${escapeHtml(summary.message)}</p></div>`;
+  });
   if (incidentList) incidentList.innerHTML = (data.incidents || []).map((incident) => `<button class="workspace-card" data-workspace-incident="${escapeHtml(incident.id)}"><span class="workspace-card-icon ${incident.severity.toLowerCase()}">!</span><span><strong>${escapeHtml(incident.title)}</strong><small>${escapeHtml(incident.location)} · ${escapeHtml(incident.status)}</small></span><b>${escapeHtml(incident.severity)}</b></button>`).join("") || `<p class="empty-state">No incidents are available.</p>`;
   if (shelterList) shelterList.innerHTML = (data.shelters || []).map((shelter) => `<button class="workspace-card" data-workspace-shelter="${escapeHtml(shelter.id)}"><span class="workspace-card-icon shelter">⌂</span><span><strong>${escapeHtml(shelter.name)}</strong><small>${escapeHtml(shelter.location)} · ${shelter.available}/${shelter.capacity} beds</small></span><b>${escapeHtml(shelter.status)}</b><a href="https://www.google.com/maps/dir/?api=1&destination=${shelter.latitude},${shelter.longitude}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Directions ↗</a></button>`).join("") || `<p class="empty-state">Shelter data is unavailable.</p>`;
   if (resourceList) resourceList.innerHTML = (data.teams || []).map((team) => `<button class="workspace-card" data-workspace-team="${escapeHtml(team.id)}"><span class="workspace-card-icon team">✚</span><span><strong>${escapeHtml(team.name)}</strong><small>${escapeHtml(team.assignment || "Available")} · ${escapeHtml(team.eta)}</small></span><b>${escapeHtml(team.status)}</b></button>`).join("") || `<p class="empty-state">No response teams are available.</p>`;
@@ -537,6 +575,8 @@ const openNavigationView = (name) => {
   document.querySelectorAll("[data-workspace-view]").forEach((panel) => { panel.hidden = panel.dataset.workspaceView !== name; });
   const dashboardSections = document.querySelectorAll(".stats-grid,.main-grid,.bottom-grid");
   dashboardSections.forEach((section) => { section.hidden = name !== "Situation room"; });
+  const alertBanner = document.querySelector(".alert-banner");
+  if (alertBanner) alertBanner.hidden = name !== "Situation room";
   renderWorkspaceViews();
   closeModal();
   const headings = {
