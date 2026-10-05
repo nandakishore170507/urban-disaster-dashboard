@@ -11,10 +11,8 @@ let lastFocusedElement;
 let dashboardData;
 let allIncidents = [];
 let allApiIncidents = [];
-let recentReportedIncidentId = localStorage.getItem("aegis-recent-incident-id") || "";
 let rainfallLayer;
 let currentLanguage = localStorage.getItem("aegis-language") || "en";
-const kochiGrid = { minLatitude: 9.45, maxLatitude: 10.45, minLongitude: 75.75, maxLongitude: 76.85 };
 const translations = {
   en: { report: "+ Report incident", guide: "How Aegis works", incidents: "Priority incidents", analytics: "View incident analytics ↗" },
   ml: { report: "+ സംഭവം റിപ്പോർട്ട്", guide: "Aegis എങ്ങനെ പ്രവർത്തിക്കുന്നു", incidents: "പ്രധാന സംഭവങ്ങൾ", analytics: "വിശകലനം കാണുക ↗" },
@@ -97,18 +95,6 @@ const getFilters = () => ({
   date: document.getElementById("dateFilter")?.value || ""
 });
 
-const isKochiGridIncident = (incident) => {
-  const latitude = Number(incident.latitude);
-  const longitude = Number(incident.longitude);
-  if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
-    return latitude >= kochiGrid.minLatitude && latitude <= kochiGrid.maxLatitude &&
-      longitude >= kochiGrid.minLongitude && longitude <= kochiGrid.maxLongitude;
-  }
-  return /kochi|palarivattom|kaloor|vytilla|edappally/i.test(incident.location || "");
-};
-
-const isVisibleIncident = (incident) => isKochiGridIncident(incident) || incident.id === recentReportedIncidentId;
-
 const filteredIncidents = () => allIncidents.filter((incident) =>
   (!getFilters().severity || incident.severity === getFilters().severity) &&
   (!getFilters().status || incident.status === getFilters().status) &&
@@ -131,7 +117,7 @@ const renderIncidentList = () => {
 const renderDashboard = (data) => {
   dashboardData = data;
   allApiIncidents = data.incidents || [];
-  allIncidents = allApiIncidents.filter(isVisibleIncident);
+  allIncidents = allApiIncidents;
   document.body.classList.remove("dashboard-loading");
   markUpdated();
   const metricValues = document.querySelectorAll(".stat-card > strong");
@@ -140,7 +126,7 @@ const renderDashboard = (data) => {
   if (metricValues[2]) metricValues[2].textContent = `${data.metrics.shelterCapacity}%`;
   if (metricValues[3]) metricValues[3].textContent = `${data.metrics.readiness}%`;
   const activeIncidentCount = document.getElementById("activeIncidentCount");
-  if (activeIncidentCount) activeIncidentCount.textContent = `${allIncidents.filter((incident) => incident.status !== "Resolved").length} Kochi incidents`;
+  if (activeIncidentCount) activeIncidentCount.textContent = `${allIncidents.filter((incident) => incident.status !== "Resolved").length} active incidents`;
   const incidentBadge = document.querySelector(".nav-item:nth-child(2) b");
   if (incidentBadge) incidentBadge.textContent = allIncidents.filter((incident) => incident.status !== "Resolved").length;
   data.incidents.forEach((incident) => { if (incident.photoUrl) incidentPhotoUrls.set(incident.id, incident.photoUrl); });
@@ -162,7 +148,7 @@ const renderDashboard = (data) => {
 const renderWorldMap = (incidents) => {
   if (!window.L || !document.getElementById("worldMap")) return;
   if (!worldMap) {
-    worldMap = L.map("worldMap", { worldCopyJump: false }).setView([9.9312, 76.2673], 11);
+    worldMap = L.map("worldMap", { worldCopyJump: true }).setView([20, 78], 4);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       maxZoom: 19
@@ -187,7 +173,7 @@ const renderWorldMap = (incidents) => {
   if (locatedIncidents.length > 1) {
     worldMap.fitBounds(L.featureGroup(mapMarkers).getBounds().pad(0.25), { maxZoom: 12 });
   } else {
-    worldMap.setView([9.9312, 76.2673], 11);
+    worldMap.setView([20, 78], 4);
   }
   window.setTimeout(() => worldMap.invalidateSize(), 0);
 };
@@ -373,10 +359,6 @@ const openReportForm = () => {
           photo
         })
       });
-      if (result.incident?.id) {
-        recentReportedIncidentId = result.incident.id;
-        localStorage.setItem("aegis-recent-incident-id", recentReportedIncidentId);
-      }
       ["severityFilter", "statusFilter", "locationFilter", "dateFilter"].forEach((id) => {
         const filter = document.getElementById(id);
         if (filter) filter.value = "";
@@ -501,7 +483,7 @@ const renderWorkspaceViews = () => {
   const workspaceSummaries = {
     "Live incidents": {
       label: "Priority response required",
-      title: `${data.incidents.filter((incident) => incident.status !== "Resolved").length} Kochi incidents need coordination`,
+      title: `${data.incidents.filter((incident) => incident.status !== "Resolved").length} incidents need coordination`,
       message: "Review the most urgent field reports below. Select an incident to open its location, timeline, assigned team, and resolution controls.",
       tone: "critical"
     },
@@ -520,7 +502,7 @@ const renderWorkspaceViews = () => {
     "Public alerts": {
       label: data.alert ? "Active public advisory" : "Public communications",
       title: data.alert?.title || "No active public alert",
-      message: data.alert?.message || "There are no active advisories for the Kochi response grid.",
+      message: data.alert?.message || "There are no active advisories for the global response network.",
       tone: data.alert ? "warning" : "info"
     }
   };
@@ -596,8 +578,8 @@ const openNavigationView = (name) => {
   renderWorkspaceViews();
   closeModal();
   const headings = {
-    "Situation room": ["Situation room", "Kochi metropolitan region · Monsoon response grid"],
-    "Live incidents": ["Live incidents", "Review, inspect, and resolve Kochi field reports"],
+    "Situation room": ["Situation room", "Global operations · Disaster response network"],
+    "Live incidents": ["Live incidents", "Review, inspect, and resolve field reports worldwide"],
     "Shelters & capacity": ["Shelters & capacity", "Monitor evacuation beds and shelter availability"],
     Resources: ["Resources", "Track response teams, assignments, and ETAs"],
     "Public alerts": ["Public alerts", "Review active advisories and resident communications"]
@@ -691,7 +673,7 @@ document.getElementById("notificationButton").addEventListener("click", () => {
     ["Current advisory", dashboardData?.alert?.title || "No active advisory"],
     ["Weather update", dashboardData?.alert?.message || "No new weather warnings"],
     ["Response teams", `${dashboardData?.teams?.filter((team) => team.status !== "Standby").length || 0} teams currently deployed`],
-    ["Incident queue", `${allIncidents.filter((incident) => incident.status !== "Resolved").length} Kochi incidents require monitoring`],
+    ["Incident queue", `${allIncidents.filter((incident) => incident.status !== "Resolved").length} incidents require monitoring`],
     ["Recommended action", "Review critical incidents on the map and dispatch a team when support is required"]
   ], dashboardData?.alert ? "Dismiss advisory" : "", dashboardData?.alert ? dismissAlert : null);
 });
