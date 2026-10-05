@@ -10,8 +10,10 @@ const mapMarkersByIncidentId = new Map();
 let lastFocusedElement;
 let dashboardData;
 let allIncidents = [];
+let allApiIncidents = [];
 let rainfallLayer;
 let currentLanguage = localStorage.getItem("aegis-language") || "en";
+const kochiGrid = { minLatitude: 9.45, maxLatitude: 10.45, minLongitude: 75.75, maxLongitude: 76.85 };
 const translations = {
   en: { report: "+ Report incident", guide: "How Aegis works", incidents: "Priority incidents", analytics: "View incident analytics ↗" },
   ml: { report: "+ സംഭവം റിപ്പോർട്ട്", guide: "Aegis എങ്ങനെ പ്രവർത്തിക്കുന്നു", incidents: "പ്രധാന സംഭവങ്ങൾ", analytics: "വിശകലനം കാണുക ↗" },
@@ -94,6 +96,16 @@ const getFilters = () => ({
   date: document.getElementById("dateFilter")?.value || ""
 });
 
+const isKochiGridIncident = (incident) => {
+  const latitude = Number(incident.latitude);
+  const longitude = Number(incident.longitude);
+  if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
+    return latitude >= kochiGrid.minLatitude && latitude <= kochiGrid.maxLatitude &&
+      longitude >= kochiGrid.minLongitude && longitude <= kochiGrid.maxLongitude;
+  }
+  return /kochi|palarivattom|kaloor|vytilla|edappally/i.test(incident.location || "");
+};
+
 const filteredIncidents = () => allIncidents.filter((incident) =>
   (!getFilters().severity || incident.severity === getFilters().severity) &&
   (!getFilters().status || incident.status === getFilters().status) &&
@@ -115,22 +127,23 @@ const renderIncidentList = () => {
 
 const renderDashboard = (data) => {
   dashboardData = data;
-  allIncidents = data.incidents || [];
+  allApiIncidents = data.incidents || [];
+  allIncidents = allApiIncidents.filter(isKochiGridIncident);
   document.body.classList.remove("dashboard-loading");
   markUpdated();
   const metricValues = document.querySelectorAll(".stat-card > strong");
-  if (metricValues[0]) metricValues[0].textContent = data.metrics.activeIncidents;
+  if (metricValues[0]) metricValues[0].textContent = allIncidents.filter((incident) => incident.status !== "Resolved").length;
   if (metricValues[1]) metricValues[1].textContent = Number(data.metrics.peopleAtRisk).toLocaleString();
   if (metricValues[2]) metricValues[2].textContent = `${data.metrics.shelterCapacity}%`;
   if (metricValues[3]) metricValues[3].textContent = `${data.metrics.readiness}%`;
   const activeIncidentCount = document.getElementById("activeIncidentCount");
-  if (activeIncidentCount) activeIncidentCount.textContent = `${data.metrics.activeIncidents} active incidents`;
+  if (activeIncidentCount) activeIncidentCount.textContent = `${allIncidents.filter((incident) => incident.status !== "Resolved").length} Kochi incidents`;
   const incidentBadge = document.querySelector(".nav-item:nth-child(2) b");
-  if (incidentBadge) incidentBadge.textContent = data.metrics.activeIncidents;
+  if (incidentBadge) incidentBadge.textContent = allIncidents.filter((incident) => incident.status !== "Resolved").length;
   data.incidents.forEach((incident) => { if (incident.photoUrl) incidentPhotoUrls.set(incident.id, incident.photoUrl); });
   renderIncidentList();
   renderWorkspaceViews();
-  renderWorldMap(data.incidents);
+  renderWorldMap(allIncidents);
   const teamRows = document.querySelector(".table-panel tbody");
   if (teamRows) {
     teamRows.innerHTML = data.teams.map((team) => `<tr><td><span class="team-icon">↟</span> ${escapeHtml(team.name)}</td><td>${escapeHtml(team.assignment || "Unassigned")}</td><td><span class="status ${team.status === "Standby" ? "waiting-status" : "active-status"}">● ${escapeHtml(team.status)}</span></td><td>${escapeHtml(team.eta)}</td></tr>`).join("");
@@ -146,7 +159,7 @@ const renderDashboard = (data) => {
 const renderWorldMap = (incidents) => {
   if (!window.L || !document.getElementById("worldMap")) return;
   if (!worldMap) {
-    worldMap = L.map("worldMap", { worldCopyJump: true }).setView([9.9312, 76.2673], 5);
+    worldMap = L.map("worldMap", { worldCopyJump: false }).setView([9.9312, 76.2673], 11);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       maxZoom: 19
@@ -170,6 +183,8 @@ const renderWorldMap = (incidents) => {
   });
   if (locatedIncidents.length > 1) {
     worldMap.fitBounds(L.featureGroup(mapMarkers).getBounds().pad(0.25), { maxZoom: 12 });
+  } else {
+    worldMap.setView([9.9312, 76.2673], 11);
   }
   window.setTimeout(() => worldMap.invalidateSize(), 0);
 };
@@ -462,7 +477,7 @@ document.querySelectorAll(".nav-item").forEach((item) => {
 });
 
 const renderWorkspaceViews = () => {
-  const data = dashboardData || { incidents: [], shelters: [], teams: [], alert: null };
+  const data = dashboardData ? { ...dashboardData, incidents: allIncidents } : { incidents: [], shelters: [], teams: [], alert: null };
   const incidentList = document.getElementById("workspaceIncidentList");
   const shelterList = document.getElementById("workspaceShelterList");
   const resourceList = document.getElementById("workspaceResourceList");
@@ -473,6 +488,23 @@ const renderWorkspaceViews = () => {
   if (alertList) alertList.innerHTML = data.alert ? `<article class="workspace-card alert-workspace-card"><span class="workspace-card-icon alert">!</span><span><strong>${escapeHtml(data.alert.title)}</strong><small>${escapeHtml(data.alert.message)}</small></span><b>Active</b></article>` : `<p class="empty-state">No active public alerts.</p>`;
   document.querySelectorAll("[data-workspace-incident]").forEach((button) => button.addEventListener("click", () => openIncidentDetails(button.dataset.workspaceIncident)));
 };
+
+const setReducedMotion = (enabled) => {
+  document.body.classList.toggle("motion-reduced", enabled);
+  localStorage.setItem("aegis-reduced-motion", enabled ? "1" : "0");
+  const toggle = document.getElementById("motionToggle");
+  if (toggle) {
+    toggle.setAttribute("aria-pressed", String(enabled));
+    toggle.textContent = `Motion: ${enabled ? "Off" : "On"}`;
+  }
+};
+
+const reducedMotionPreference = localStorage.getItem("aegis-reduced-motion") === "1" ||
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+setReducedMotion(reducedMotionPreference);
+document.getElementById("motionToggle")?.addEventListener("click", () => {
+  setReducedMotion(!document.body.classList.contains("motion-reduced"));
+});
 
 const openNavigationView = (name) => {
   document.querySelectorAll("[data-workspace-view]").forEach((panel) => { panel.hidden = panel.dataset.workspaceView !== name; });
