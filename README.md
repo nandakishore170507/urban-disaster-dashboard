@@ -12,8 +12,10 @@
 
 ### 🎬 Launch Video & Interactive Trailer
 
-You can preview the high-impact launch trailer right inside your browser:
-👉 **[Open Launch Trailer Video Simulator (`launch_video.html`)](launch_video.html)**
+You can preview the Aegis launch trailer directly in your browser:
+👉 **[Open the Aegis Launch Trailer (`launch_video.html`)](launch_video.html)**
+
+This is an animated video simulator built with HTML, CSS, and JavaScript. To create an MP4, open the page and record it with Windows Capture (`Win + Alt + R`) or OBS, then upload the exported video separately to GitHub or a GitHub Release.
 
 </div>
 
