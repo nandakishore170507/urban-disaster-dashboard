@@ -597,7 +597,7 @@ document.getElementById("notificationButton").addEventListener("click", () => {
     ["Current advisory", dashboardData?.alert?.title || "No active advisory"],
     ["Weather update", dashboardData?.alert?.message || "No new weather warnings"],
     ["Response teams", `${dashboardData?.teams?.filter((team) => team.status !== "Standby").length || 0} teams currently deployed`],
-    ["Incident queue", `${dashboardData?.metrics?.activeIncidents || 0} active incidents require monitoring`],
+    ["Incident queue", `${allIncidents.filter((incident) => incident.status !== "Resolved").length} Kochi incidents require monitoring`],
     ["Recommended action", "Review critical incidents on the map and dispatch a team when support is required"]
   ], dashboardData?.alert ? "Dismiss advisory" : "", dashboardData?.alert ? dismissAlert : null);
 });
