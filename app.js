@@ -370,9 +370,14 @@ const openReportForm = () => {
           photo
         })
       });
+      const refreshedDashboard = await api("/dashboard");
+      if (result.incident && isKochiGridIncident(result.incident) &&
+          !refreshedDashboard.incidents.some((incident) => incident.id === result.incident.id)) {
+        refreshedDashboard.incidents = [result.incident, ...refreshedDashboard.incidents];
+      }
+      renderDashboard(refreshedDashboard);
       modalBackdrop.classList.remove("open");
-      showToast(result.message);
-      window.setTimeout(() => window.location.reload(), 700);
+      showToast(`Incident added to Priority incidents · ${result.trackingId}`);
     } catch (error) {
       showToast(error.message);
       if (submitButton) {
