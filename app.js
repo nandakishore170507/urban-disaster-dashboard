@@ -11,6 +11,7 @@ let lastFocusedElement;
 let dashboardData;
 let allIncidents = [];
 let allApiIncidents = [];
+let recentReportedIncidentId = localStorage.getItem("aegis-recent-incident-id") || "";
 let rainfallLayer;
 let currentLanguage = localStorage.getItem("aegis-language") || "en";
 const kochiGrid = { minLatitude: 9.45, maxLatitude: 10.45, minLongitude: 75.75, maxLongitude: 76.85 };
@@ -106,6 +107,8 @@ const isKochiGridIncident = (incident) => {
   return /kochi|palarivattom|kaloor|vytilla|edappally/i.test(incident.location || "");
 };
 
+const isVisibleIncident = (incident) => isKochiGridIncident(incident) || incident.id === recentReportedIncidentId;
+
 const filteredIncidents = () => allIncidents.filter((incident) =>
   (!getFilters().severity || incident.severity === getFilters().severity) &&
   (!getFilters().status || incident.status === getFilters().status) &&
@@ -128,7 +131,7 @@ const renderIncidentList = () => {
 const renderDashboard = (data) => {
   dashboardData = data;
   allApiIncidents = data.incidents || [];
-  allIncidents = allApiIncidents.filter(isKochiGridIncident);
+  allIncidents = allApiIncidents.filter(isVisibleIncident);
   document.body.classList.remove("dashboard-loading");
   markUpdated();
   const metricValues = document.querySelectorAll(".stat-card > strong");
@@ -370,8 +373,16 @@ const openReportForm = () => {
           photo
         })
       });
+      if (result.incident?.id) {
+        recentReportedIncidentId = result.incident.id;
+        localStorage.setItem("aegis-recent-incident-id", recentReportedIncidentId);
+      }
+      ["severityFilter", "statusFilter", "locationFilter", "dateFilter"].forEach((id) => {
+        const filter = document.getElementById(id);
+        if (filter) filter.value = "";
+      });
       const refreshedDashboard = await api("/dashboard");
-      if (result.incident && isKochiGridIncident(result.incident) &&
+      if (result.incident &&
           !refreshedDashboard.incidents.some((incident) => incident.id === result.incident.id)) {
         refreshedDashboard.incidents = [result.incident, ...refreshedDashboard.incidents];
       }
