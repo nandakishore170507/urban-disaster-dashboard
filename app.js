@@ -483,10 +483,37 @@ const renderWorkspaceViews = () => {
   const resourceList = document.getElementById("workspaceResourceList");
   const alertList = document.getElementById("workspaceAlertList");
   if (incidentList) incidentList.innerHTML = (data.incidents || []).map((incident) => `<button class="workspace-card" data-workspace-incident="${escapeHtml(incident.id)}"><span class="workspace-card-icon ${incident.severity.toLowerCase()}">!</span><span><strong>${escapeHtml(incident.title)}</strong><small>${escapeHtml(incident.location)} · ${escapeHtml(incident.status)}</small></span><b>${escapeHtml(incident.severity)}</b></button>`).join("") || `<p class="empty-state">No incidents are available.</p>`;
-  if (shelterList) shelterList.innerHTML = (data.shelters || []).map((shelter) => `<article class="workspace-card"><span class="workspace-card-icon shelter">⌂</span><span><strong>${escapeHtml(shelter.name)}</strong><small>${escapeHtml(shelter.location)} · ${shelter.available}/${shelter.capacity} beds</small></span><b>${escapeHtml(shelter.status)}</b><a href="https://www.google.com/maps/dir/?api=1&destination=${shelter.latitude},${shelter.longitude}" target="_blank" rel="noopener">Directions ↗</a></article>`).join("") || `<p class="empty-state">Shelter data is unavailable.</p>`;
-  if (resourceList) resourceList.innerHTML = (data.teams || []).map((team) => `<article class="workspace-card"><span class="workspace-card-icon team">✚</span><span><strong>${escapeHtml(team.name)}</strong><small>${escapeHtml(team.assignment || "Available")} · ${escapeHtml(team.eta)}</small></span><b>${escapeHtml(team.status)}</b></article>`).join("") || `<p class="empty-state">No response teams are available.</p>`;
-  if (alertList) alertList.innerHTML = data.alert ? `<article class="workspace-card alert-workspace-card"><span class="workspace-card-icon alert">!</span><span><strong>${escapeHtml(data.alert.title)}</strong><small>${escapeHtml(data.alert.message)}</small></span><b>Active</b></article>` : `<p class="empty-state">No active public alerts.</p>`;
+  if (shelterList) shelterList.innerHTML = (data.shelters || []).map((shelter) => `<button class="workspace-card" data-workspace-shelter="${escapeHtml(shelter.id)}"><span class="workspace-card-icon shelter">⌂</span><span><strong>${escapeHtml(shelter.name)}</strong><small>${escapeHtml(shelter.location)} · ${shelter.available}/${shelter.capacity} beds</small></span><b>${escapeHtml(shelter.status)}</b><a href="https://www.google.com/maps/dir/?api=1&destination=${shelter.latitude},${shelter.longitude}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Directions ↗</a></button>`).join("") || `<p class="empty-state">Shelter data is unavailable.</p>`;
+  if (resourceList) resourceList.innerHTML = (data.teams || []).map((team) => `<button class="workspace-card" data-workspace-team="${escapeHtml(team.id)}"><span class="workspace-card-icon team">✚</span><span><strong>${escapeHtml(team.name)}</strong><small>${escapeHtml(team.assignment || "Available")} · ${escapeHtml(team.eta)}</small></span><b>${escapeHtml(team.status)}</b></button>`).join("") || `<p class="empty-state">No response teams are available.</p>`;
+  if (alertList) alertList.innerHTML = data.alert ? `<button class="workspace-card alert-workspace-card" data-workspace-alert><span class="workspace-card-icon alert">!</span><span><strong>${escapeHtml(data.alert.title)}</strong><small>${escapeHtml(data.alert.message)}</small></span><b>Active</b></button>` : `<p class="empty-state">No active public alerts.</p>`;
   document.querySelectorAll("[data-workspace-incident]").forEach((button) => button.addEventListener("click", () => openIncidentDetails(button.dataset.workspaceIncident)));
+  document.querySelectorAll("[data-workspace-shelter]").forEach((button) => button.addEventListener("click", () => {
+    const shelter = (data.shelters || []).find((item) => item.id === button.dataset.workspaceShelter);
+    if (!shelter) return;
+    openModal(shelter.name, "Shelter capacity details", [
+      ["Location", shelter.location],
+      ["Status", shelter.status],
+      ["Available beds", `${shelter.available} of ${shelter.capacity}`],
+      ["Coordinates", `${shelter.latitude}, ${shelter.longitude}`]
+    ], "");
+  }));
+  document.querySelectorAll("[data-workspace-team]").forEach((button) => button.addEventListener("click", () => {
+    const team = (data.teams || []).find((item) => item.id === button.dataset.workspaceTeam);
+    if (!team) return;
+    openModal(team.name, "Response team details", [
+      ["Assignment", team.assignment || "Available"],
+      ["Status", team.status],
+      ["ETA", team.eta || "Not available"]
+    ], "");
+  }));
+  document.querySelector("[data-workspace-alert]")?.addEventListener("click", () => {
+    if (!data.alert) return;
+    openModal(data.alert.title, "Public alert details", [
+      ["Message", data.alert.message],
+      ["Status", "Active"],
+      ["Recommended action", "Pre-position rescue teams and monitor the risk map"]
+    ], "Dismiss advisory", dismissAlert);
+  });
 };
 
 const setReducedMotion = (enabled) => {
@@ -512,8 +539,19 @@ const openNavigationView = (name) => {
   dashboardSections.forEach((section) => { section.hidden = name !== "Situation room"; });
   renderWorkspaceViews();
   closeModal();
+  const headings = {
+    "Situation room": ["Situation room", "Kochi metropolitan region · Monsoon response grid"],
+    "Live incidents": ["Live incidents", "Review, inspect, and resolve Kochi field reports"],
+    "Shelters & capacity": ["Shelters & capacity", "Monitor evacuation beds and shelter availability"],
+    Resources: ["Resources", "Track response teams, assignments, and ETAs"],
+    "Public alerts": ["Public alerts", "Review active advisories and resident communications"]
+  };
+  const [heading, subtitle] = headings[name] || headings["Situation room"];
+  const headingElement = document.querySelector(".topbar h1");
+  const subtitleElement = document.querySelector(".topbar .subtitle");
+  if (headingElement) headingElement.textContent = heading;
+  if (subtitleElement) subtitleElement.innerHTML = `${escapeHtml(subtitle)} <span class="sync-status" id="lastUpdated">${escapeHtml(document.getElementById("lastUpdated")?.textContent || "")}</span>`;
   window.scrollTo({ top: 0, behavior: "smooth" });
-  showToast(`${name} selected`);
 };
 
 document.querySelectorAll(".map-controls button").forEach((control) => {
