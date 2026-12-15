@@ -5,12 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#08111f" />
     <title>Aegis | Urban Disaster Response</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10' fill='%23142135'/%3E%3Cpath d='M12 5v14M5 12h14' stroke='%2353c9a7' stroke-width='2'/%3E%3C/svg%3E" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="styles.css?v=dbf4896" />
+    <link rel="stylesheet" href="styles.css?v=aegis-improved-2026" />
   </head>
   <body>
     <a class="skip-link" href="#mainContent">Skip to dashboard</a>
@@ -22,7 +23,7 @@
         </div>
         <div class="nav-label">Command center</div>
         <nav>
-          <button class="nav-item active" data-view="Situation room"><span>◈</span> Situation room</button>
+          <button class="nav-item active" data-view="Situation room" aria-current="page"><span aria-hidden="true">◈</span> Situation room</button>
           <button class="nav-item" data-view="Live incidents"><span>⌁</span> Live incidents <b>12</b></button>
           <button class="nav-item" data-view="Shelters & capacity"><span>⌂</span> Shelters & capacity</button>
           <button class="nav-item" data-view="Resources"><span>◌</span> Resources</button>
@@ -34,11 +35,11 @@
           <p>All city sensors synced</p>
           <small>Last sync · 08:42:16 IST</small>
         </div>
-        <div class="profile">
+        <button class="profile" type="button" id="profileButton" aria-label="Open Aegis profile">
           <div class="avatar">RK</div>
           <div><strong>Riya Kapoor</strong><span>District coordinator</span></div>
           <span class="dots">•••</span>
-        </div>
+        </button>
       </aside>
 
       <main class="content" id="mainContent">
@@ -61,15 +62,15 @@
         </section>
 
         <section class="stats-grid">
-          <article class="stat-card critical"><div class="stat-top"><span>Active incidents</span><span class="trend down">↑ 4.8%</span></div><strong>12</strong><small>3 require immediate attention</small><div class="sparkline red"></div></article>
-          <article class="stat-card"><div class="stat-top"><span>People at risk</span><span class="trend up">↓ 8.2%</span></div><strong>8,460</strong><small>Across 4 flood-prone zones</small><div class="sparkline blue"></div></article>
-          <article class="stat-card"><div class="stat-top"><span>Shelter capacity</span><span class="trend up">+12.5%</span></div><strong>72%</strong><small>1,280 beds available now</small><div class="progress"><i style="width:72%"></i></div></article>
-          <article class="stat-card"><div class="stat-top"><span>Response readiness</span><span class="trend up">Stable</span></div><strong>94%</strong><small>Teams checked in: 47 / 50</small><div class="progress green"><i style="width:94%"></i></div></article>
+          <article class="stat-card critical"><div class="stat-top"><span>Active incidents</span><span class="trend down" id="activeIncidentTrend">Live</span></div><strong id="activeIncidentMetric">—</strong><small id="activeIncidentDetail">Loading incident status…</small><div class="sparkline red"></div></article>
+          <article class="stat-card"><div class="stat-top"><span>People at risk</span><span class="trend up">Live estimate</span></div><strong id="peopleAtRiskMetric">—</strong><small id="peopleAtRiskDetail">Waiting for incident estimates</small><div class="sparkline blue"></div></article>
+          <article class="stat-card"><div class="stat-top"><span>Available shelter capacity</span><span class="trend up" id="shelterCapacityTrend">Live</span></div><strong id="shelterCapacityMetric">—</strong><small id="shelterCapacityDetail">Loading shelter availability…</small><div class="progress"><i id="shelterCapacityBar" style="width:0%"></i></div></article>
+          <article class="stat-card"><div class="stat-top"><span>Response readiness</span><span class="trend up" id="readinessTrend">Live</span></div><strong id="readinessMetric">—</strong><small id="readinessDetail">Loading team status…</small><div class="progress green"><i id="readinessBar" style="width:0%"></i></div></article>
         </section>
 
         <section class="main-grid">
           <article class="panel map-panel">
-            <div class="panel-header"><div><h2>Risk intelligence map</h2><p>Rainfall, water level and field reports</p></div><div class="map-controls"><button class="selected">Risk</button><button>Rainfall</button><button>Resources</button></div></div>
+            <div class="panel-header"><div><h2>Risk intelligence map</h2><p>Rainfall, water level and field reports</p></div><div class="map-controls" aria-label="Map layers"><button class="selected" type="button" aria-pressed="true">Risk</button><button type="button" aria-pressed="false">Rainfall</button><button type="button" aria-pressed="false">Resources</button></div></div>
             <div class="map">
               <div id="worldMap" aria-label="Interactive world map showing disaster incidents"></div>
               <div class="map-legend"><span><i class="legend-dot red"></i> Critical</span><span><i class="legend-dot orange"></i> Watch</span><span><i class="legend-dot blue"></i> Shelter</span></div>
@@ -91,7 +92,7 @@
 
         <section class="bottom-grid">
           <article class="panel table-panel"><div class="panel-header"><div><h2>Field response teams</h2><p>Live deployment status</p></div><button class="more">Manage teams ↗</button></div><table><thead><tr><th>TEAM</th><th>ASSIGNMENT</th><th>STATUS</th><th>ETA</th></tr></thead><tbody><tr><td><span class="team-icon">↟</span> Alpha 01</td><td>Palarivattom overflow</td><td><span class="status active-status">● En route</span></td><td>06 min</td></tr><tr><td><span class="team-icon teal">◆</span> Medical 03</td><td>Edappally evacuation</td><td><span class="status active-status">● On site</span></td><td>—</td></tr><tr><td><span class="team-icon purple">✚</span> Utility 02</td><td>Vyttila power outage</td><td><span class="status waiting-status">● Standby</span></td><td>18 min</td></tr></tbody></table></article>
-          <article class="panel alert-panel" id="shelterPanel"><div class="panel-header"><div><h2>Public alert reach</h2><p>Last 24 hours</p></div><span class="reach-total">84.2K <small>people</small></span></div><div class="reach-chart"><div class="chart-y"><span>40k</span><span>20k</span><span>0</span></div><div class="bars"><i style="height:42%"></i><i style="height:58%"></i><i style="height:38%"></i><i style="height:70%"></i><i style="height:52%"></i><i style="height:88%"></i><i style="height:64%"></i><i style="height:94%"></i><i style="height:76%"></i><i style="height:100%"></i><i style="height:84%"></i><i style="height:92%"></i></div></div><div class="chart-labels"><span>00</span><span>04</span><span>08</span><span>12</span><span>16</span><span>20</span></div><button class="more" id="analyticsButton">View incident analytics ↗</button></article>
+          <article class="panel alert-panel" id="shelterPanel"><div class="panel-header"><div><h2>Public alert reach</h2><p id="alertReachDetail">Live delivery source not connected</p></div><span class="reach-total" id="alertReachMetric">— <small>verified reach</small></span></div><div class="reach-chart" aria-label="Historical delivery chart unavailable"><div class="chart-y"><span>—</span><span>—</span><span>—</span></div><div class="bars empty-bars" aria-hidden="true"><i style="height:0"></i><i style="height:0"></i><i style="height:0"></i><i style="height:0"></i><i style="height:0"></i><i style="height:0"></i></div></div><div class="chart-labels"><span>Waiting</span><span>for</span><span>live</span><span>delivery</span><span>data</span></div><button class="more" id="analyticsButton">View incident analytics ↗</button></article>
         </section>
         <section class="workspace-panel" id="incidentsWorkspace" data-workspace-view="Live incidents" hidden>
           <div class="workspace-heading"><div><span class="eyebrow">COMMAND CENTER / INCIDENTS</span><h2>Live incident queue</h2><p>Prioritize, inspect, and resolve field reports from one operational view.</p></div><button class="report-button" id="workspaceReportButton">+ Report incident</button></div>
@@ -128,6 +129,6 @@
       </div>
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="app.js"></script>
+    <script src="app.js?v=aegis-improved-2026"></script>
   </body>
 </html>

@@ -329,19 +329,38 @@ const dashboardFromSupabase = async () => {
   ]);
   const failure = [incidentsResult, teamsResult, alertResult].find((result) => result.error);
   if (failure) throw failure.error;
+  const shelters = await getShelters();
+  const totalBeds = shelters.reduce((total, shelter) => total + Number(shelter.capacity || 0), 0);
+  const availableBeds = shelters.reduce((total, shelter) => total + Number(shelter.available || 0), 0);
+  const teams = teamsResult.data || [];
+  const deployedTeams = teams.filter((team) => team.status && team.status !== "Standby").length;
   return {
-    metrics: { activeIncidents: incidentsResult.data.filter((item) => item.status !== "Resolved").length, peopleAtRisk: 8460, shelterCapacity: 72, readiness: 94 },
+    metrics: {
+      activeIncidents: incidentsResult.data.filter((item) => item.status !== "Resolved").length,
+      peopleAtRisk: null,
+      shelterCapacity: totalBeds ? Math.round((availableBeds / totalBeds) * 100) : 0,
+      readiness: teams.length ? Math.round((deployedTeams / teams.length) * 100) : 0
+    },
     alert: alertResult.data[0] ? { title: alertResult.data[0].title, message: alertResult.data[0].message } : null,
     incidents: await Promise.all(incidentsResult.data.map(formatIncidentWithPhoto)),
-    teams: teamsResult.data,
-    shelters: await getShelters()
+    teams,
+    shelters
   };
 };
 
 const dashboard = async () => {
   if (supabase) return dashboardFromSupabase();
+  const shelters = localState.shelters;
+  const totalBeds = shelters.reduce((total, shelter) => total + Number(shelter.capacity || 0), 0);
+  const availableBeds = shelters.reduce((total, shelter) => total + Number(shelter.available || 0), 0);
+  const deployedTeams = localState.teams.filter((team) => team.status !== "Standby").length;
   return {
-    metrics: { activeIncidents: localState.incidents.filter((item) => item.status !== "Resolved").length, peopleAtRisk: 8460, shelterCapacity: 72, readiness: 94 },
+    metrics: {
+      activeIncidents: localState.incidents.filter((item) => item.status !== "Resolved").length,
+      peopleAtRisk: null,
+      shelterCapacity: totalBeds ? Math.round((availableBeds / totalBeds) * 100) : 0,
+      readiness: localState.teams.length ? Math.round((deployedTeams / localState.teams.length) * 100) : 0
+    },
     alert: localState.alertActive ? { title: "Monsoon surge advisory", message: "Heavy rainfall expected in Zones 2 and 4 between 14:00–18:00." } : null,
     incidents: localState.incidents,
     teams: localState.teams,
@@ -547,7 +566,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === "/api/incidents/dispatch" && req.method === "POST") {
       const body = await readBody(req);
-      if (typeof body.incidentId !== "string" || !/^[0-9a-f-]{36}$/i.test(body.incidentId)) {
+      if (typeof body.incidentId !== "string" || !body.incidentId.trim()) {
         return sendJson(res, 422, { error: "A valid incident must be selected" });
       }
       const result = await dispatchIncident(body.incidentId);
@@ -556,7 +575,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith("/api/incidents/") && url.pathname.endsWith("/status") && req.method === "PATCH") {
       const incidentId = url.pathname.split("/")[3];
       const body = await readBody(req);
-      if (typeof incidentId !== "string" || !/^[0-9a-f-]{36}$/i.test(incidentId)) return sendJson(res, 422, { error: "Invalid incident ID" });
+      if (typeof incidentId !== "string" || !incidentId.trim()) return sendJson(res, 422, { error: "Invalid incident ID" });
       if (!allowedStatuses.has(body.status)) return sendJson(res, 422, { error: "Invalid incident status" });
       const incident = await updateIncidentStatus(incidentId, body.status);
       if (!incident) return sendJson(res, 404, { error: "Incident not found" });

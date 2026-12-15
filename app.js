@@ -121,10 +121,26 @@ const renderDashboard = (data) => {
   document.body.classList.remove("dashboard-loading");
   markUpdated();
   const metricValues = document.querySelectorAll(".stat-card > strong");
-  if (metricValues[0]) metricValues[0].textContent = allIncidents.filter((incident) => incident.status !== "Resolved").length;
-  if (metricValues[1]) metricValues[1].textContent = Number(data.metrics.peopleAtRisk).toLocaleString();
-  if (metricValues[2]) metricValues[2].textContent = `${data.metrics.shelterCapacity}%`;
-  if (metricValues[3]) metricValues[3].textContent = `${data.metrics.readiness}%`;
+  const activeCount = allIncidents.filter((incident) => incident.status !== "Resolved").length;
+  const criticalCount = allIncidents.filter((incident) => incident.status !== "Resolved" && incident.severity === "Critical").length;
+  const shelters = data.shelters || [];
+  const totalBeds = shelters.reduce((total, shelter) => total + Number(shelter.capacity || 0), 0);
+  const availableBeds = shelters.reduce((total, shelter) => total + Number(shelter.available || 0), 0);
+  const shelterCapacity = totalBeds ? Math.round((availableBeds / totalBeds) * 100) : 0;
+  const teams = data.teams || [];
+  const deployedTeams = teams.filter((team) => team.status && team.status !== "Standby").length;
+  const readiness = teams.length ? Math.round((deployedTeams / teams.length) * 100) : 0;
+  if (metricValues[0]) metricValues[0].textContent = activeCount;
+  if (document.getElementById("activeIncidentDetail")) document.getElementById("activeIncidentDetail").textContent = `${criticalCount} require immediate attention`;
+  if (document.getElementById("peopleAtRiskMetric")) document.getElementById("peopleAtRiskMetric").textContent = data.metrics.peopleAtRisk ? Number(data.metrics.peopleAtRisk).toLocaleString() : "—";
+  if (document.getElementById("peopleAtRiskDetail")) document.getElementById("peopleAtRiskDetail").textContent = data.metrics.peopleAtRisk ? "Reported population estimate" : "No verified estimate available";
+  if (document.getElementById("shelterCapacityMetric")) document.getElementById("shelterCapacityMetric").textContent = `${shelterCapacity}%`;
+  if (document.getElementById("shelterCapacityDetail")) document.getElementById("shelterCapacityDetail").textContent = `${availableBeds.toLocaleString()} beds available of ${totalBeds.toLocaleString()}`;
+  if (document.getElementById("shelterCapacityBar")) document.getElementById("shelterCapacityBar").style.width = `${shelterCapacity}%`;
+  if (document.getElementById("readinessMetric")) document.getElementById("readinessMetric").textContent = `${readiness}%`;
+  if (document.getElementById("readinessDetail")) document.getElementById("readinessDetail").textContent = `${deployedTeams} teams active of ${teams.length}`;
+  if (document.getElementById("readinessBar")) document.getElementById("readinessBar").style.width = `${readiness}%`;
+  if (document.getElementById("alertReachDetail")) document.getElementById("alertReachDetail").textContent = data.alert ? "Active advisory · Delivery source not connected" : "No active advisory · Delivery source not connected";
   const activeIncidentCount = document.getElementById("activeIncidentCount");
   if (activeIncidentCount) activeIncidentCount.textContent = `${allIncidents.filter((incident) => incident.status !== "Resolved").length} active incidents`;
   const incidentBadge = document.querySelector(".nav-item:nth-child(2) b");
@@ -220,15 +236,7 @@ const openIncidentDetails = async (incidentId) => {
     timeline.innerHTML = `<h3>Response timeline</h3>${history.map((entry) => `<div class="timeline-item"><b>${escapeHtml(entry.status)}</b><span>${escapeHtml(entry.note || "")}</span><small>${new Date(entry.createdAt).toLocaleString()}</small></div>`).join("") || `<p class="empty-state">No timeline events yet.</p>`}`;
     modalBody.append(timeline);
   } catch (error) {
-    if (!navigator.onLine) {
-      const queuedReports = JSON.parse(localStorage.getItem("aegis-offline-reports") || "[]");
-      queuedReports.push(Object.fromEntries(form.entries()));
-      localStorage.setItem("aegis-offline-reports", JSON.stringify(queuedReports));
-      showToast("No connection. Report saved and will send when you are online.");
-      modalBackdrop.classList.remove("open");
-      return;
-    }
-    showToast(error.message);
+    showToast(error.message || "Incident details could not be loaded.");
   }
 };
 
@@ -270,12 +278,13 @@ const openReportForm = () => {
   modalTitle.textContent = "Report a disaster";
   modalSubtitle.textContent = "Send a field report to the command center";
   modalBody.innerHTML = `<form class="report-form" id="reportForm">
-    <label>Incident type<input name="title" required placeholder="e.g. Flooded road"></label>
-    <label>Location<input name="location" id="locationInput" required autocomplete="off" placeholder="Area, ward, or landmark"><div class="location-suggestions" id="locationSuggestions"></div></label>
+    <label>Incident type<input name="title" required autocomplete="off" placeholder="e.g. Flooded road…"></label>
+    <label>Location<input name="location" id="locationInput" required autocomplete="off" placeholder="Area, ward, or landmark…"><div class="location-suggestions" id="locationSuggestions"></div></label>
     <div class="coordinate-fields"><label>Latitude<input name="latitude" type="number" min="-90" max="90" step="any" placeholder="e.g. 9.9312"></label><label>Longitude<input name="longitude" type="number" min="-180" max="180" step="any" placeholder="e.g. 76.2673"></label></div>
     <label>Severity<select name="severity"><option>Medium</option><option>High</option><option>Critical</option></select></label>
-    <label>Description<textarea name="description" required rows="4" placeholder="What is happening? Who needs help?"></textarea></label>
+    <label>Description<textarea name="description" required rows="4" placeholder="What is happening? Who needs help?…"></textarea></label>
     <label>Photo evidence<input name="photo" type="file" accept="image/*"></label>
+    <p class="form-error" id="reportFormError" role="alert"></p>
     <button class="modal-action" type="submit">Submit report →</button>
   </form>`;
   modalBackdrop.classList.add("open");
@@ -342,6 +351,8 @@ const openReportForm = () => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const submitButton = event.currentTarget.querySelector('button[type="submit"]');
+    const formError = document.getElementById("reportFormError");
+    if (formError) formError.textContent = "";
     try {
       if (submitButton) {
         submitButton.disabled = true;
@@ -372,7 +383,23 @@ const openReportForm = () => {
       modalBackdrop.classList.remove("open");
       showToast(`Incident added to Priority incidents · ${result.trackingId}`);
     } catch (error) {
-      showToast(error.message);
+      let message = error.message;
+      if (!navigator.onLine) {
+        const queuedReports = JSON.parse(localStorage.getItem("aegis-offline-reports") || "[]");
+        queuedReports.push({
+          title: String(form.get("title") || "").trim(),
+          location: String(form.get("location") || "").trim(),
+          latitude: form.get("latitude") ? Number(form.get("latitude")) : null,
+          longitude: form.get("longitude") ? Number(form.get("longitude")) : null,
+          severity: form.get("severity"),
+          description: String(form.get("description") || "").trim()
+        });
+        localStorage.setItem("aegis-offline-reports", JSON.stringify(queuedReports));
+        message = "Report queued offline. It will submit when the connection returns.";
+        modalBackdrop.classList.remove("open");
+      }
+      if (formError) formError.textContent = message;
+      showToast(message);
       if (submitButton) {
         submitButton.disabled = false;
         submitButton.textContent = "Submit report →";
@@ -411,7 +438,23 @@ modalBackdrop.addEventListener("click", (event) => {
   if (event.target === modalBackdrop) closeModal();
 });
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && modalBackdrop.classList.contains("open")) closeModal();
+  if (event.key === "Escape" && modalBackdrop.classList.contains("open")) {
+    closeModal();
+    return;
+  }
+  if (event.key === "Tab" && modalBackdrop.classList.contains("open")) {
+    const focusable = Array.from(modalBackdrop.querySelectorAll("button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]"));
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
 });
 
 document.querySelectorAll(".nav-item").forEach((item) => {
@@ -570,6 +613,12 @@ document.getElementById("motionToggle")?.addEventListener("click", () => {
 });
 
 const openNavigationView = (name) => {
+  document.querySelectorAll(".nav-item").forEach((navItem) => {
+    const isActive = navItem.dataset.view === name;
+    navItem.classList.toggle("active", isActive);
+    if (isActive) navItem.setAttribute("aria-current", "page");
+    else navItem.removeAttribute("aria-current");
+  });
   document.querySelectorAll("[data-workspace-view]").forEach((panel) => { panel.hidden = panel.dataset.workspaceView !== name; });
   const dashboardSections = document.querySelectorAll(".stats-grid,.main-grid,.bottom-grid");
   dashboardSections.forEach((section) => { section.hidden = name !== "Situation room"; });
@@ -589,6 +638,9 @@ const openNavigationView = (name) => {
   const subtitleElement = document.querySelector(".topbar .subtitle");
   if (headingElement) headingElement.textContent = heading;
   if (subtitleElement) subtitleElement.innerHTML = `${escapeHtml(subtitle)} <span class="sync-status" id="lastUpdated">${escapeHtml(document.getElementById("lastUpdated")?.textContent || "")}</span>`;
+  const url = new URL(window.location.href);
+  url.searchParams.set("view", name);
+  window.history.replaceState({}, "", url);
   window.scrollTo({ top: 0, behavior: "smooth" });
 };
 
@@ -596,6 +648,7 @@ document.querySelectorAll(".map-controls button").forEach((control) => {
   control.addEventListener("click", () => {
     document.querySelectorAll(".map-controls button").forEach((button) => button.classList.remove("selected"));
     control.classList.add("selected");
+    document.querySelectorAll(".map-controls button").forEach((button) => button.setAttribute("aria-pressed", String(button === control)));
     showToast(`${control.textContent} map layer enabled`);
   });
 
@@ -618,7 +671,7 @@ const dismissAlert = async (actionButton) => {
   document.querySelector(".alert-banner")?.remove();
   document.querySelector(".notification")?.remove();
   closeModal();
-  showToast("Monsoon advisory dismissed");
+  showToast("Public advisory dismissed");
 };
 
 document.getElementById("dismissAlert").addEventListener("click", (event) => {
@@ -634,14 +687,18 @@ document.getElementById("dispatchButton").addEventListener("click", () => {
     showToast("Select an incident first");
     return;
   }
+  const dispatchButton = document.getElementById("dispatchButton");
+  dispatchButton.disabled = true;
   api("/incidents/dispatch", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ incidentId })
-  }).then((data) => {
+  }).then(async (data) => {
     showToast(data.message);
-    window.setTimeout(() => window.location.reload(), 700);
-  }).catch((error) => showToast(error.message));
+    await api("/dashboard").then(renderDashboard);
+  }).catch((error) => showToast(error.message)).finally(() => {
+    dispatchButton.disabled = false;
+  });
 });
 
 document.getElementById("exportButton").addEventListener("click", () => {
@@ -678,7 +735,7 @@ document.getElementById("notificationButton").addEventListener("click", () => {
   ], dashboardData?.alert ? "Dismiss advisory" : "", dashboardData?.alert ? dismissAlert : null);
 });
 
-document.querySelector(".profile").addEventListener("click", () => {
+document.getElementById("profileButton")?.addEventListener("click", () => {
   modalTitle.textContent = "Your Aegis profile";
   modalSubtitle.textContent = "Public dashboard access";
   modalBody.innerHTML = `<div class="detail-list">
@@ -692,9 +749,19 @@ document.querySelectorAll(".more").forEach((button) => {
   button.addEventListener("click", () => {
     const label = button.textContent.replace("↗", "").trim();
     if (label === "View all") {
-      openModal("All priority incidents", "12 incidents sorted by response urgency", [["Critical", "Canal overflow · Palarivattom"], ["High", "Road submerged · Kaloor"], ["High", "Power outage · Vyttila"], ["Medium", "Medical evacuation · Edappally"]], "Assign response team");
+      openModal(
+        "All priority incidents",
+        `${allIncidents.length} reported incidents sorted by newest update`,
+        allIncidents.slice(0, 20).map((incident) => [incident.severity, `${incident.title} · ${incident.location}`]),
+        ""
+      );
     } else {
-      openModal("Field response teams", "Live deployment and availability", [["Alpha 01", "En route · ETA 06 min"], ["Medical 03", "On site · Edappally"], ["Utility 02", "Standby · ETA 18 min"], ["Available reserve", "3 teams"]], "Deploy reserve team");
+      openModal(
+        "Field response teams",
+        "Live deployment and availability",
+        (dashboardData?.teams || []).map((team) => [team.name, `${team.status} · ${team.assignment || "Unassigned"} · ETA ${team.eta || "—"}`]),
+        ""
+      );
     }
   });
 });
@@ -712,6 +779,10 @@ document.querySelectorAll(".map-pin").forEach((pin) => {
     pin.tooltipTimer = window.setTimeout(() => (tooltip.style.display = "none"), 2600);
   });
 });
+
+const initialView = new URL(window.location.href).searchParams.get("view");
+const validViews = new Set(["Situation room", "Live incidents", "Shelters & capacity", "Resources", "Public alerts"]);
+if (initialView && validViews.has(initialView)) openNavigationView(initialView);
 
 api("/dashboard").then(renderDashboard).catch((error) => {
   document.body.classList.remove("dashboard-loading");
